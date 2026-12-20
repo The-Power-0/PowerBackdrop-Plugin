@@ -1,0 +1,8 @@
+PowerBackdrop Plugin
+Copyright 2026 The-Power-0
+
+The AIDL and Kotlin parcelable API under tv.projectivy.plugin.wallpaperprovider.api
+is vendored from https://github.com/spocky/projectivy-plugin-wallpaper-provider
+and distributed under its Apache License, Version 2.0. API definitions are
+preserved for wire compatibility. PowerBackdrop is independent of Arc Launcher,
+Projectivy Launcher, Amazon, and Home Assistant.

@@ -1,0 +1,64 @@
+name: Publish signed beta
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (must match the app version)
+        required: true
+        default: v0.1.0-beta
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Configure release signing
+        shell: bash
+        env:
+          PB_SIGNING: ${{ secrets.PB_RELEASE_SIGNING }}
+        run: |
+          set -euo pipefail
+          test -n "$PB_SIGNING"
+          key_path="$RUNNER_TEMP/powerbackdrop-release.p12"
+          python - <<'PY'
+          import json, base64, os
+          from pathlib import Path
+          credential = json.loads(os.environ["PB_SIGNING"])
+          key = Path(os.environ["RUNNER_TEMP"]) / "powerbackdrop-release.p12"
+          key.write_bytes(base64.b64decode(credential["keystore"]))
+          key.chmod(0o600)
+          password = credential["password"]
+          print("::add-mask::" + password)
+          with open(os.environ["GITHUB_ENV"], "a") as f:
+              f.write(f"PB_KEYSTORE_PATH={key}\nPB_KEYSTORE_PASSWORD={password}\n")
+          PY
+      - name: Build and verify
+        run: |
+          gradle --no-daemon :app:testReleaseUnitTest :app:assembleRelease
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/PowerBackdrop-Plugin-0.1.0-beta.apk
+          build_tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$build_tools/apksigner" verify --verbose --print-certs dist/*.apk
+          (cd dist && sha256sum *.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PowerBackdrop-Plugin-0.1.0-beta
+          path: dist/
+      - name: Publish beta release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          test "$TAG" = "v0.1.0-beta"
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "PowerBackdrop Plugin 0.1.0 Beta" --notes-file RELEASE_NOTES.md
+      - name: Remove signing material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/powerbackdrop-release.p12"
