@@ -6,6 +6,10 @@
 
 A lightweight, locally managed wallpaper provider for **Arc Launcher 1.3.0+**. PowerBackdrop reads one image from the [Home Assistant integration](https://github.com/The-Power-0/PowerBackdrop) on request, then supplies it to Arc through the Projectivy-compatible wallpaper provider contract.
 
+## PowerLauncher compatibility (development)
+
+The source now supports [PowerLauncher](https://github.com/The-Power-0/PowerLauncher) as well as Arc Launcher. The existing signed 0.1.0-beta APK predates this change; PowerLauncher requires the next signed companion APK. Device tokens and existing Arc Launcher support are preserved.
+
 ## Installation
 
 1. Install the PowerBackdrop Home Assistant integration, add your TV, note its device ID and access token, and choose an image.
@@ -18,7 +22,7 @@ Each TV has its own token and maximum resolution (managed on the HA side). The a
 ## How it works
 
 - Native Kotlin and Android Binder; no Flutter runtime or continuous background worker.
-- A single protected read-only content provider serves the validated, cached JPEG only to Arc Launcher.
+- A single protected read-only content provider serves the validated, cached JPEG only to supported launcher packages (Arc Launcher and PowerLauncher in development builds).
 - Each request sends the device-specific access token and an ETag to the selected HA instance. A failed request retains the last image for the same configuration.
 - **Stock Arc Launcher may take up to 30 minutes to request a new image.** Instant refresh is an upstream proposal ([#139](https://github.com/meddouribadis/arclauncher/issues/139)), not a shipped Arc feature.
 
