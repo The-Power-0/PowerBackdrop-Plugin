@@ -1,10 +1,7 @@
-First public beta of the native PowerBackdrop wallpaper provider.
+## PowerBackdrop Plugin 0.1.1 Beta
 
-- Arc Launcher 1.3.0+ wallpaper provider discovery.
-- Home Assistant connection setup and local authenticated JPEG downloads.
-- Conditional requests and last-successful wallpaper caching.
-- Native Android, no continuous background processing.
+- Adds PowerLauncher package visibility and caller authorization for wallpaper cache access.
+- Retains Arc Launcher compatibility, device tokens, and existing settings on in-place signed upgrades.
+- Same package and signing certificate as 0.1.0 beta. Static image wallpapers only.
 
-**Beta limitations:** static image wallpapers only. Stock Arc Launcher refreshes its provider on a 30-minute interval; instant refresh is proposed upstream in [Arc Launcher issue #139](https://github.com/meddouribadis/arclauncher/issues/139). Physical Fire TV compatibility still needs testing. Android 7.0+.
-
-Install the companion integration at https://github.com/The-Power-0/PowerBackdrop.
+Install alongside [PowerLauncher 0.8.0 Beta](https://github.com/The-Power-0/PowerLauncher/releases/tag/v0.8.0-beta) and [PowerBackdrop HA integration](https://github.com/The-Power-0/PowerBackdrop). PowerLauncher resolves provider metadata explicitly and offers protected on-demand refresh. Physical-device validation is pending; stock Arc still polls periodically.
