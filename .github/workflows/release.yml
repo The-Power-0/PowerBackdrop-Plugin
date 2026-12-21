@@ -9,7 +9,7 @@ on:
       tag:
         description: Release tag (must match the app version)
         required: true
-        default: v0.6.0-beta
+        default: v0.6.1-beta
 permissions:
   contents: write
 concurrency:
@@ -53,27 +53,27 @@ jobs:
           PY
       - name: Build and verify
         run: |
-          grep -F 'versionName = "0.6.0-beta"' app/build.gradle.kts
+          grep -F 'versionName = "0.6.1-beta"' app/build.gradle.kts
           gradle --no-daemon :app:testReleaseUnitTest :app:assembleRelease
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/PowerBackdrop-Plugin-0.6.0-beta.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/PowerBackdrop-Plugin-0.6.1-beta.apk
           build_tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
           "$build_tools/apksigner" verify --verbose --print-certs dist/*.apk | tee "$RUNNER_TEMP/cert.txt"
           grep -Fi "certificate SHA-256 digest: 31f0a05ddc79d08ea886e93ec73c891c2e04ba0488a237f89896e28476c427fc" "$RUNNER_TEMP/cert.txt"
-          "$build_tools/aapt" dump badging dist/*.apk | grep -F "package: name='com.power.powerbackdrop' versionCode='600' versionName='0.6.0-beta'"
+          "$build_tools/aapt" dump badging dist/*.apk | grep -F "package: name='com.power.powerbackdrop' versionCode='601' versionName='0.6.1-beta'"
           (cd dist && sha256sum *.apk > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
-          name: PowerBackdrop-Plugin-0.6.0-beta
+          name: PowerBackdrop-Plugin-0.6.1-beta
           path: dist/
       - name: Publish beta release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag || 'v0.6.0-beta' }}
+          TAG: ${{ inputs.tag || 'v0.6.1-beta' }}
         run: |
-          test "$TAG" = "v0.6.0-beta"
+          test "$TAG" = "v0.6.1-beta"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "Release already exists"; exit 1; fi
-          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "PowerBackdrop Plugin 0.6.0 Beta" --notes-file RELEASE_NOTES.md
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "PowerBackdrop Plugin 0.6.1 Beta" --notes-file RELEASE_NOTES.md
       - name: Remove signing material
         if: always()
         run: rm -f "$RUNNER_TEMP/powerbackdrop-release.p12"

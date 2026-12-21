@@ -124,6 +124,10 @@ object MediaCache {
             fun negotiate(conn: HttpURLConnection) {
                 if (!optimized) return
                 conn.setRequestProperty("X-PowerBackdrop-Decoder", decoder)
+                conn.setRequestProperty("X-PowerBackdrop-Decoder-Source", DecoderSupport.source)
+                val model = android.os.Build.MODEL.orEmpty()
+                if (model.matches(Regex("[A-Za-z0-9_. -]{1,64}")))
+                    conn.setRequestProperty("X-PowerBackdrop-Model", model)
                 if (hashPattern.matches(assignment)) {
                     conn.setRequestProperty("X-PowerBackdrop-Assignment", assignment)
                     conn.setRequestProperty("X-PowerBackdrop-Fallback", fallback.coerceIn(0, 2).toString())

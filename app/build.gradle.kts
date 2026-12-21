@@ -11,8 +11,8 @@ android {
         applicationId = "com.power.powerbackdrop"
         minSdk = 24
         targetSdk = 35
-        versionCode = 600
-        versionName = "0.6.0-beta"
+        versionCode = 601
+        versionName = "0.6.1-beta"
     }
     buildFeatures { aidl = true }
     compileOptions {

@@ -1,6 +1,6 @@
 <p align="center"><img src="assets/PowerBackdrop_Master.svg" width="360" alt="PowerBackdrop"></p>
 
-<p align="center"><strong>PowerBackdrop Plugin</strong><br>Native Android TV wallpaper provider · 0.6.0 Beta</p>
+<p align="center"><strong>PowerBackdrop Plugin</strong><br>Native Android TV wallpaper provider · 0.6.1 Beta</p>
 
 [![Android build](https://github.com/The-Power-0/PowerBackdrop-Plugin/actions/workflows/build.yml/badge.svg)](https://github.com/The-Power-0/PowerBackdrop-Plugin/actions/workflows/build.yml)
 
@@ -8,12 +8,12 @@ A lightweight, locally managed wallpaper provider for **PowerLauncher 0.8.0 Beta
 
 ## PowerLauncher compatibility
 
-Version 0.6.0-beta supports [PowerLauncher](https://github.com/The-Power-0/PowerLauncher) as well as Arc Launcher. Upgrade using the signed 0.6.0-beta APK. Device tokens and existing Arc Launcher support are preserved.
+Version 0.6.1-beta supports [PowerLauncher](https://github.com/The-Power-0/PowerLauncher) as well as Arc Launcher. Upgrade using the signed 0.6.1-beta APK. Device tokens and existing Arc Launcher support are preserved.
 
 ## Installation
 
 1. Install the PowerBackdrop Home Assistant integration, add your TV, note its device ID and access token, and choose a wallpaper.
-2. Download the APK from [Releases](https://github.com/The-Power-0/PowerBackdrop-Plugin/releases). Sideload with `adb install -r PowerBackdrop-Plugin-0.6.0-beta.apk`.
+2. Download the APK from [Releases](https://github.com/The-Power-0/PowerBackdrop-Plugin/releases). Sideload with `adb install -r PowerBackdrop-Plugin-0.6.1-beta.apk`.
 3. Open PowerBackdrop and enter the Home Assistant base URL, device ID and token. Select **Save and test connection**. Use HTTPS where possible, and HTTP only on a trusted LAN.
 4. In PowerLauncher or Arc Launcher, select Settings → Wallpaper → Dynamic sources → Wallpaper plugins → PowerBackdrop.
 
@@ -28,7 +28,7 @@ Each TV has its own token and maximum resolution (managed on the HA side). The a
 
 ## Video wallpapers
 
-Pair this release with PowerBackdrop 0.6.0 Beta and PowerLauncher 0.9.7 Beta. HA optimizes the original video once per quality profile and codec. With PowerLauncher 0.9.7 or newer the plugin advertises hardware HEVC capability and negotiates bounded assignment-scoped fallback; all combinations are available in Settings. Older launchers retain AVC or the static poster. The native plugin downloads only the currently assigned rendition, verifies its SHA-256, keeps the last working copy until the new one is ready and exposes local protected content URIs to the launcher. The plugin does not decode video or continuously poll. It forwards bounded, device-authenticated playback snapshots from the launcher on request. Cached video and poster remain usable offline. Files are capped at 80 MiB; temporary replacements require extra free space. The optional video quality setting in the plugin saves the per-device profile in HA. Older launchers remain compatible with the JPEG poster endpoint. Existing tokens and settings are preserved.
+Pair this release with PowerBackdrop 0.6.3 Beta and PowerLauncher 0.9.7 Beta. HA optimizes the original video once per quality profile and codec. With PowerLauncher 0.9.7 or newer the plugin advertises hardware HEVC capability, using Amazon’s documented model limits for Fire TV Stick 4K Plus (AFTMA08C15) and Lite (AFTSS) even if Android under-reports frame rates, along with detection source and model and negotiates bounded assignment-scoped fallback; all combinations are available in Settings. Older launchers retain AVC or the static poster. The native plugin downloads only the currently assigned rendition, verifies its SHA-256, keeps the last working copy until the new one is ready and exposes local protected content URIs to the launcher. The plugin does not decode video or continuously poll. It forwards bounded, device-authenticated playback snapshots from the launcher on request. Cached video and poster remain usable offline. Files are capped at 80 MiB; temporary replacements require extra free space. The optional video quality setting in the plugin saves the per-device profile in HA. Older launchers remain compatible with the JPEG poster endpoint. Existing tokens and settings are preserved.
 
 ## Build from source
 
