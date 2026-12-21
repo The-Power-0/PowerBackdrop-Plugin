@@ -5,6 +5,7 @@ import android.content.ContentValues
 import android.database.Cursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.os.Bundle
 import java.io.FileNotFoundException
 
 /** Read-only access to exactly one validated file, and only from Arc. */
@@ -30,6 +31,13 @@ class CachedWallpaperProvider : ContentProvider() {
         val file = if (parts[0] == "current") WallpaperCache.file(ctx) else MediaCache.openCached(ctx, parts[0], parts[1]) ?: throw FileNotFoundException("No cached wallpaper")
         if (!file.isFile) throw FileNotFoundException("No cached wallpaper")
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+    }
+    override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
+        val ctx = context ?: return null
+        if (!allowedCaller(ctx) || !nativeVideoCaller(ctx, 907)) throw SecurityException("Unauthorized wallpaper caller")
+        if (method != "reportPlayback") return null
+        val payload = extras?.getString("snapshot") ?: return null
+        return Bundle().apply { putBoolean("accepted", MediaCache.report(ctx, payload)) }
     }
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?,
         selectionArgs: Array<out String>?, sortOrder: String?): Cursor? = null

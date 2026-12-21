@@ -20,10 +20,10 @@ internal fun allowedCaller(context: Context): Boolean {
 
 
 /** Older Arc and PowerLauncher versions still receive only a static poster. */
-internal fun nativeVideoCaller(context: Context): Boolean {
+internal fun nativeVideoCaller(context: Context, minimum: Int = 903): Boolean {
     val packages = context.packageManager.getPackagesForUid(Binder.getCallingUid()) ?: return false
     return packages.any { pkg ->
         pkg in setOf("com.power.powerlauncher", "com.power.powerlauncher.debug") &&
-            try { context.packageManager.getPackageInfo(pkg, 0).versionCode >= 903 } catch (_: Exception) { false }
+            try { context.packageManager.getPackageInfo(pkg, 0).versionCode >= minimum } catch (_: Exception) { false }
     }
 }

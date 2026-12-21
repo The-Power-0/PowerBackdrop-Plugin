@@ -3,6 +3,7 @@ package com.power.powerbackdrop
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.Log
 import android.system.Os
 import java.io.File
 import java.io.FileOutputStream
@@ -33,7 +34,7 @@ object MediaCache {
         }
 
     data class Result(val media: Uri?, val poster: Uri?, val video: Boolean, val pending: Boolean,
-                      val message: String, val legacy: Boolean = false)
+                      val message: String, val legacy: Boolean = false, val fallback: Int = 0)
     private fun uri(revision: String, type: String): Uri = Uri.Builder().scheme("content")
         .authority("com.power.powerbackdrop.wallpapers").appendPath(type).appendPath(revision).build()
 
@@ -59,7 +60,7 @@ object MediaCache {
         val poster = openCached(c, "poster", revision)
         if (video && poster == null) return Result(null, null, false, pending, message)
         return Result(file?.let { uri(revision, "media") }, poster?.let { uri(revision, "poster") },
-            video && file != null, pending, message)
+            video && file != null, pending, message, fallback = p.getInt("fallback", 0))
     }
 
     private fun download(connection: HttpURLConnection, temp: File, max: Long): String {
@@ -102,7 +103,7 @@ object MediaCache {
     }
 
     @Synchronized
-    fun refresh(c: Context, cfg: Config): Result {
+    fun refresh(c: Context, cfg: Config, optimized: Boolean = false, fallback: Int = 0): Result {
         val p = prefs(c)
         val id = identity(cfg)
         val dir = directory(c)
@@ -116,42 +117,66 @@ object MediaCache {
         var net: HttpURLConnection? = null
         var posterNet: HttpURLConnection? = null
         return try {
-            net = connect(cfg, "wallpaper")
+            val response = connect(cfg, "wallpaper")
+            net = response
+            val decoder = if (optimized) DecoderSupport.capability else "avc"
+            val assignment = p.getString("assignment", "").orEmpty()
+            fun negotiate(conn: HttpURLConnection) {
+                if (!optimized) return
+                conn.setRequestProperty("X-PowerBackdrop-Decoder", decoder)
+                if (hashPattern.matches(assignment)) {
+                    conn.setRequestProperty("X-PowerBackdrop-Assignment", assignment)
+                    conn.setRequestProperty("X-PowerBackdrop-Fallback", fallback.coerceIn(0, 2).toString())
+                }
+            }
+            negotiate(response)
+            fun saveNegotiation(edit: android.content.SharedPreferences.Editor): android.content.SharedPreferences.Editor {
+                val next = response.getHeaderField("X-PowerBackdrop-Assignment").orEmpty()
+                val actual = response.getHeaderField("X-PowerBackdrop-Fallback")?.toIntOrNull()?.coerceIn(0, 2) ?: 0
+                return edit.putString("assignment", next.takeIf { hashPattern.matches(it) }.orEmpty())
+                    .putInt("fallback", actual)
+            }
             val previous = p.getString("revision", "")
             if (old.media != null && (!old.video || old.poster != null))
-                net.setRequestProperty("If-None-Match", "\"$previous\"")
-            val status = net.responseCode
+                response.setRequestProperty("If-None-Match", "\"$previous\"")
+            val status = response.responseCode
             when (status) {
                 202 -> old.copy(pending = true, message = "Server is optimizing video.")
-                304 -> old.copy(message = "Wallpaper unchanged.")
+                304 -> {
+                    saveNegotiation(p.edit()).apply()
+                    cached(c, false, "Wallpaper unchanged.")
+                }
                 404 -> Result(null, null, false, false, "Using image protocol.", legacy = true)
                 401, 403 -> Result(null, null, false, false, "Access denied.")
                 200 -> {
-                    val type = net.contentType?.substringBefore(';')
+                    val type = response.contentType?.substringBefore(';')
                     require(type == "video/mp4" || type == "image/jpeg")
                     val video = type == "video/mp4"
-                    val revision = (net.getHeaderField("X-PowerBackdrop-SHA256") ?: net.getHeaderField("ETag")?.trim('"')).orEmpty()
+                    val revision = (response.getHeaderField("X-PowerBackdrop-SHA256") ?: response.getHeaderField("ETag")?.trim('"')).orEmpty()
                     require(hashPattern.matches(revision))
                     val max = if (video) MAX_VIDEO else MAX_IMAGE
-                    require(dir.usableSpace > (if (net.contentLengthLong > 0) net.contentLengthLong else max) + MAX_IMAGE)
-                    require(download(net, temp, max) == revision)
+                    require(dir.usableSpace > (if (response.contentLengthLong > 0) response.contentLengthLong else max) + MAX_IMAGE)
+                    require(download(response, temp, max) == revision)
                     if (video) {
                         validateMp4(temp)
-                        posterNet = connect(cfg, "poster?revision=$revision")
-                        require(posterNet.responseCode == 200 && posterNet.contentType?.substringBefore(';') == "image/jpeg")
-                        download(posterNet, posterTemp, MAX_IMAGE)
+                        val posterResponse = connect(cfg, "poster?revision=$revision")
+                        posterNet = posterResponse
+                        negotiate(posterResponse)
+                        require(posterResponse.responseCode == 200 && posterResponse.contentType?.substringBefore(';') == "image/jpeg")
+                        download(posterResponse, posterTemp, MAX_IMAGE)
                         validateJpeg(posterTemp)
                     } else validateJpeg(temp)
                     val name = revision + if (video) ".mp4" else ".jpg"
                     if (video) Os.rename(posterTemp.absolutePath, File(dir, "$revision-poster.jpg").absolutePath)
                     Os.rename(temp.absolutePath, File(dir, name).absolutePath)
-                    require(p.edit().putString("identity", id).putString("revision", revision).putBoolean("video", video).commit())
+                    require(saveNegotiation(p.edit().putString("identity", id).putString("revision", revision).putBoolean("video", video)).commit())
                     dir.listFiles()?.filter { it.name != name && it.name != "$revision-poster.jpg" }?.forEach { it.delete() }
                     cached(c, false, "Wallpaper downloaded.")
                 }
                 else -> old.copy(pending = true, message = "Server unavailable; retaining cache.")
             }
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            Log.w("PowerBackdrop", "Wallpaper transfer failed: ${error.javaClass.simpleName}")
             // A failed or interrupted transfer does not replace the active file.
             old.copy(pending = true, message = "Wallpaper not ready; retaining cache.")
         } finally {
@@ -160,6 +185,27 @@ object MediaCache {
             temp.delete()
             posterTemp.delete()
         }
+    }
+
+    /** Called by the launcher on its background worker, at most once per sample/stop. */
+    fun report(c: Context, payload: String): Boolean {
+        if (payload.length > 2048) return false
+        val cfg = Config.read(c) ?: return false
+        val revision = try { org.json.JSONObject(payload).getString("revision") } catch (_: Exception) { return false }
+        val p = prefs(c)
+        if (!hashPattern.matches(revision) || p.getString("identity", "") != identity(cfg) ||
+            p.getString("revision", "") != revision) return false
+        val bytes = payload.toByteArray(Charsets.UTF_8)
+        if (bytes.size > 2048) return false
+        val conn = connect(cfg, "playback")
+        return try {
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.setFixedLengthStreamingMode(bytes.size)
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.outputStream.use { it.write(bytes) }
+            conn.responseCode == 204
+        } catch (_: Exception) { false } finally { conn.disconnect() }
     }
 
     fun setQuality(cfg: Config, quality: String): Boolean {
@@ -173,6 +219,10 @@ object MediaCache {
 
     val QUALITIES = linkedMapOf("auto" to "Automatic", "static" to "Static only",
         "ultra_low" to "480p / 15 FPS", "performance" to "720p / 15 FPS",
-        "balanced" to "720p / 24 FPS", "high" to "1080p / 30 FPS",
-        "ultra" to "1080p / 60 FPS", "maximum" to "4K / 30 FPS (experimental)")
+        "balanced" to "720p / 24 FPS", "720p_30" to "720p / 30 FPS",
+        "720p_45" to "720p / 45 FPS", "720p_60" to "720p / 60 FPS",
+        "1080p_24" to "1080p / 24 FPS", "high" to "1080p / 30 FPS",
+        "1080p_45" to "1080p / 45 FPS", "ultra" to "1080p / 60 FPS",
+        "4k_24" to "4K / 24 FPS (experimental)", "maximum" to "4K / 30 FPS (experimental)",
+        "4k_45" to "4K / 45 FPS (experimental)", "4k_60" to "4K / 60 FPS (experimental)")
 }
