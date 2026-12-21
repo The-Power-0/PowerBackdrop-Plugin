@@ -52,11 +52,17 @@ class SettingsActivity : Activity() {
         val host = field("Home Assistant server", "http://192.168.1.10:8123", saved?.server ?: "")
         val device = field("Device ID", "living_room", saved?.device ?: "")
         val token = field("Device access token", "32+ characters", saved?.token ?: "", true)
+        panel.addView(label("Video wallpaper quality"))
+        val choices = listOf("Keep Home Assistant setting") + MediaCache.QUALITIES.values
+        val quality = Spinner(this).apply {
+            adapter = ArrayAdapter(this@SettingsActivity, android.R.layout.simple_spinner_dropdown_item, choices)
+            panel.addView(this)
+        }
         val status = label("HTTPS recommended; use HTTP only on a trusted LAN.", 15f)
         val save = Button(this).apply { text = "Save and test connection" }
         panel.addView(save)
         panel.addView(status)
-        panel.addView(label("Then open Arc Launcher → Wallpaper → Dynamic sources → Wallpaper plugins and select PowerBackdrop.", 14f))
+        panel.addView(label("Select PowerBackdrop in PowerLauncher Settings → Wallpaper & PowerBackdrop. Video files are optimized in Home Assistant and cached locally.", 14f))
         save.setOnClickListener {
             val config = try {
                 Config(host.text.toString(), device.text.toString(), token.text.toString()).validated()
@@ -67,11 +73,13 @@ class SettingsActivity : Activity() {
             Config.save(this, config)
             save.isEnabled = false
             status.text = "Connecting…"
+            val selected = quality.selectedItemPosition
             Thread {
+                val qualityOk = selected == 0 || MediaCache.setQuality(config, MediaCache.QUALITIES.keys.elementAt(selected - 1))
                 val result = WallpaperCache.refresh(applicationContext, config)
                 runOnUiThread {
                     if (!isDestroyed) {
-                        status.text = result.message
+                        status.text = result.message + if (!qualityOk) " Video quality could not be saved; update Home Assistant integration." else if (selected > 0) " Video quality saved." else ""
                         save.isEnabled = true
                     }
                 }
@@ -81,3 +89,4 @@ class SettingsActivity : Activity() {
         save.requestFocus()
     }
 }
+

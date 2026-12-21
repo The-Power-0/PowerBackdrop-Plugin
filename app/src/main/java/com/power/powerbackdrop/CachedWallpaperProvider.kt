@@ -10,14 +10,24 @@ import java.io.FileNotFoundException
 /** Read-only access to exactly one validated file, and only from Arc. */
 class CachedWallpaperProvider : ContentProvider() {
     override fun onCreate(): Boolean = true
-    override fun getType(uri: Uri): String = "image/jpeg"
+    override fun getType(uri: Uri): String {
+        val ctx = context ?: throw FileNotFoundException()
+        if (!allowedCaller(ctx)) throw SecurityException("Unauthorized wallpaper caller")
+        val parts = uri.pathSegments
+        if (parts.size == 2 && parts[0] != "current") {
+            val file = MediaCache.openCached(ctx, parts[0], parts[1]) ?: throw FileNotFoundException()
+            return if (file.extension == "mp4") "video/mp4" else "image/jpeg"
+        }
+        return "image/jpeg"
+    }
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         val ctx = context ?: throw FileNotFoundException()
         if (!allowedCaller(ctx)) throw SecurityException("Unauthorized wallpaper caller")
-        if (mode != "r" || uri.pathSegments.size != 2 || uri.pathSegments[0] != "current") {
+        if (mode != "r" || uri.pathSegments.size != 2) {
             throw FileNotFoundException("Unknown wallpaper URI")
         }
-        val file = WallpaperCache.file(ctx)
+        val parts = uri.pathSegments
+        val file = if (parts[0] == "current") WallpaperCache.file(ctx) else MediaCache.openCached(ctx, parts[0], parts[1]) ?: throw FileNotFoundException("No cached wallpaper")
         if (!file.isFile) throw FileNotFoundException("No cached wallpaper")
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     }
@@ -27,3 +37,4 @@ class CachedWallpaperProvider : ContentProvider() {
     override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = throw UnsupportedOperationException()
     override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = throw UnsupportedOperationException()
 }
+
