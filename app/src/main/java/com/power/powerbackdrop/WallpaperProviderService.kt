@@ -12,6 +12,8 @@ class WallpaperProviderService : Service() {
     override fun onBind(intent: Intent): IBinder = binder
 
     @Volatile private var pending = false
+    @Volatile private var actualFallback = 0
+    private val requestedFallback = java.util.concurrent.atomic.AtomicInteger()
 
     private val binder = object : IWallpaperProviderService.Stub() {
         override fun getWallpapers(event: Event?): List<Wallpaper> {
@@ -19,8 +21,12 @@ class WallpaperProviderService : Service() {
             if (event !is Event.TimeElapsed) return emptyList()
             val config = Config.read(this@WallpaperProviderService) ?: return emptyList()
             pending = false
+            actualFallback = 0
             if (nativeVideoCaller(this@WallpaperProviderService)) {
-                val result = MediaCache.refresh(this@WallpaperProviderService, config)
+                val optimized = nativeVideoCaller(this@WallpaperProviderService, 907)
+                val result = MediaCache.refresh(this@WallpaperProviderService, config, optimized,
+                    if (optimized) requestedFallback.getAndSet(0) else 0)
+                actualFallback = result.fallback
                 pending = result.pending
                 if (result.video && result.media != null && result.poster != null) {
                     return listOf(Wallpaper(result.media.toString(), WallpaperType.VIDEO, source = "PowerBackdrop"),
@@ -38,8 +44,13 @@ class WallpaperProviderService : Service() {
         }
 
         // Do not expose or accept credentials via the cross-app binder.
-        override fun getPreferences(): String = if (allowedCaller(this@WallpaperProviderService) && nativeVideoCaller(this@WallpaperProviderService)) "{\"pending\":$pending}" else "{}"
-        override fun setPreferences(params: String?) = Unit
+        override fun getPreferences(): String = if (allowedCaller(this@WallpaperProviderService) && nativeVideoCaller(this@WallpaperProviderService)) "{\"pending\":$pending,\"fallback\":$actualFallback,\"optimized\":true}" else "{}"
+        override fun setPreferences(params: String?) {
+            if (!allowedCaller(this@WallpaperProviderService) || !nativeVideoCaller(this@WallpaperProviderService, 907)) return
+            if (params == null || params.length > 128) return
+            val value = try { org.json.JSONObject(params).optInt("fallback", 0) } catch (_: Exception) { 0 }
+            requestedFallback.set(value.coerceIn(0, 2))
+        }
     }
 }
 
