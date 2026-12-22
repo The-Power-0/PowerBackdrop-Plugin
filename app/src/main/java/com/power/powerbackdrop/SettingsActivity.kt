@@ -76,7 +76,11 @@ class SettingsActivity : Activity() {
             val selected = quality.selectedItemPosition
             Thread {
                 val qualityOk = selected == 0 || MediaCache.setQuality(config, MediaCache.QUALITIES.keys.elementAt(selected - 1))
-                val result = WallpaperCache.refresh(applicationContext, config)
+                val result = synchronized(CacheFiles) {
+                    val fetched = WallpaperCache.refresh(applicationContext, config)
+                    StorageReporter.report(applicationContext, config)
+                    fetched
+                }
                 runOnUiThread {
                     if (!isDestroyed) {
                         status.text = result.message + if (!qualityOk) " Video quality could not be saved; update Home Assistant integration." else if (selected > 0) " Video quality saved." else ""

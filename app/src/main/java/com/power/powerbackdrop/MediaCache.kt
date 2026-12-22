@@ -109,7 +109,7 @@ object MediaCache {
         val dir = directory(c)
         if (p.getString("identity", "") != id) {
             p.edit().clear().commit()
-            dir.listFiles()?.forEach { it.delete() }
+            CacheFiles.clearModern(c.filesDir)
         }
         val old = cached(c, false, "Using cached wallpaper.")
         val temp = File(dir, "download.tmp")
@@ -148,7 +148,9 @@ object MediaCache {
                 202 -> old.copy(pending = true, message = "Server is optimizing video.")
                 304 -> {
                     saveNegotiation(p.edit()).apply()
-                    cached(c, false, "Wallpaper unchanged.")
+                    val result = cached(c, false, "Wallpaper unchanged.")
+                    if (result.media != null) CacheFiles.keepModern(c.filesDir, previous.orEmpty(), result.video)
+                    result
                 }
                 404 -> Result(null, null, false, false, "Using image protocol.", legacy = true)
                 401, 403 -> Result(null, null, false, false, "Access denied.")
@@ -174,7 +176,7 @@ object MediaCache {
                     if (video) Os.rename(posterTemp.absolutePath, File(dir, "$revision-poster.jpg").absolutePath)
                     Os.rename(temp.absolutePath, File(dir, name).absolutePath)
                     require(saveNegotiation(p.edit().putString("identity", id).putString("revision", revision).putBoolean("video", video)).commit())
-                    dir.listFiles()?.filter { it.name != name && it.name != "$revision-poster.jpg" }?.forEach { it.delete() }
+                    CacheFiles.keepModern(c.filesDir, revision, video)
                     cached(c, false, "Wallpaper downloaded.")
                 }
                 else -> old.copy(pending = true, message = "Server unavailable; retaining cache.")
@@ -189,6 +191,11 @@ object MediaCache {
             temp.delete()
             posterTemp.delete()
         }
+    }
+
+    /** A legacy wallpaper was successfully supplied instead of modern media. */
+    fun clearAfterLegacy(c: Context) {
+        if (prefs(c).edit().clear().commit()) CacheFiles.clearModern(c.filesDir)
     }
 
     /** Called by the launcher on its background worker, at most once per sample/stop. */
