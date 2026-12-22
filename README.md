@@ -1,6 +1,6 @@
 <p align="center"><img src="assets/PowerBackdrop_Master.svg" width="360" alt="PowerBackdrop"></p>
 
-<p align="center"><strong>PowerBackdrop Plugin</strong><br>Native Android TV wallpaper provider · 0.6.1 Beta</p>
+<p align="center"><strong>PowerBackdrop Plugin</strong><br>Native Android TV wallpaper provider · 0.6.2 Beta</p>
 
 [![Android build](https://github.com/The-Power-0/PowerBackdrop-Plugin/actions/workflows/build.yml/badge.svg)](https://github.com/The-Power-0/PowerBackdrop-Plugin/actions/workflows/build.yml)
 
@@ -8,12 +8,12 @@ A lightweight, locally managed wallpaper provider for **PowerLauncher 0.8.0 Beta
 
 ## PowerLauncher compatibility
 
-Version 0.6.1-beta supports [PowerLauncher](https://github.com/The-Power-0/PowerLauncher) as well as Arc Launcher. Upgrade using the signed 0.6.1-beta APK. Device tokens and existing Arc Launcher support are preserved.
+Version 0.6.2-beta supports [PowerLauncher](https://github.com/The-Power-0/PowerLauncher) as well as Arc Launcher. Upgrade using the signed 0.6.2-beta APK. Device tokens and existing Arc Launcher support are preserved.
 
 ## Installation
 
 1. Install the PowerBackdrop Home Assistant integration, add your TV, note its device ID and access token, and choose a wallpaper.
-2. Download the APK from [Releases](https://github.com/The-Power-0/PowerBackdrop-Plugin/releases). Sideload with `adb install -r PowerBackdrop-Plugin-0.6.1-beta.apk`.
+2. Download the APK from [Releases](https://github.com/The-Power-0/PowerBackdrop-Plugin/releases). Sideload with `adb install -r PowerBackdrop-Plugin-0.6.2-beta.apk`.
 3. Open PowerBackdrop and enter the Home Assistant base URL, device ID and token. Select **Save and test connection**. Use HTTPS where possible, and HTTP only on a trusted LAN.
 4. In PowerLauncher or Arc Launcher, select Settings → Wallpaper → Dynamic sources → Wallpaper plugins → PowerBackdrop.
 
@@ -46,3 +46,10 @@ Static JPEG/PNG/WebP inputs via HA (served as JPEG), and finite video/GIF inputs
 
 Projectivy-compatible API used under Apache-2.0; see [NOTICE](NOTICE). Independent from Arc Launcher and Home Assistant.
 
+
+
+## Storage and automatic cleanup
+
+With Home Assistant integration 0.6.4 Beta or newer, the plugin reports current wallpaper-cache size/file count and internal filesystem available/total space after refreshes. Reports are device-token authenticated, rate-limited on unchanged cache, and best-effort; no periodic service, background polling or additional permission is required. Older integrations ignore the optional report.
+
+On a successfully validated modern wallpaper replacement (or unchanged response), only the current image or video and matching poster remain; obsolete files and the old legacy JPEG are removed. A successful switch to legacy static mode clears modern media. Pending encodes and failed downloads keep the previous usable cache. Only known plugin-owned wallpaper filenames are eligible. A cleared server assignment may retain the last cached wallpaper; it is replaced and pruned at the next successful switch.

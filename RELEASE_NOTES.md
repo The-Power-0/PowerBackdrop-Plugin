@@ -1,6 +1,8 @@
-# PowerBackdrop Plugin 0.6.1 Beta
+# PowerBackdrop Plugin 0.6.2 Beta
 
-- Prefer documented hardware HEVC capabilities on Fire TV Stick 4K Plus (AFTMA08C15, 4K60) and Stick Lite (AFTSS, 1080p60); other devices retain dynamic hardware codec detection.
-- Report detection source and model to PowerBackdrop 0.6.3 Beta. Keep PowerLauncher 0.9.7+ negotiation and assignment-scoped playback fallback.
-- Existing tokens, cache, signing identity and older launcher compatibility preserved.
-- Physical Fire TV playback testing remains required.
+- Automatically prune obsolete optimized and legacy wallpaper files after validated replacement; repair old cache leftovers on unchanged refresh.
+- Preserve the last usable cache while preparing video or recovering from a failed download.
+- Report actual PowerBackdrop cache size/file count and internal storage capacity/availability to Home Assistant 0.6.4 Beta.
+- Reports are best-effort, throttled when unchanged, and require no new background service or permissions.
+- Existing signing identity, quality options, HEVC model detection and older launcher compatibility are retained.
+- Physical Fire TV testing is required.

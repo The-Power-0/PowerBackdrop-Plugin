@@ -20,6 +20,17 @@ class WallpaperProviderService : Service() {
             if (!allowedCaller(this@WallpaperProviderService)) return emptyList()
             if (event !is Event.TimeElapsed) return emptyList()
             val config = Config.read(this@WallpaperProviderService) ?: return emptyList()
+            // Settings and the launcher must never prune each other's in-flight files.
+            synchronized(CacheFiles) {
+                try {
+                    return retrieve(config)
+                } finally {
+                    StorageReporter.report(this@WallpaperProviderService, config)
+                }
+            }
+        }
+
+        private fun retrieve(config: Config): List<Wallpaper> {
             pending = false
             actualFallback = 0
             if (nativeVideoCaller(this@WallpaperProviderService)) {
@@ -40,6 +51,9 @@ class WallpaperProviderService : Service() {
             }
             val result = WallpaperCache.refresh(this@WallpaperProviderService, config)
             val uri = result.uri ?: return emptyList()
+            // During video preparation the legacy poster is only a temporary fallback.
+            // Do not discard an existing modern cache on a failed request or pending encode.
+            if (result.online && !pending) MediaCache.clearAfterLegacy(this@WallpaperProviderService)
             return listOf(Wallpaper(uri.toString(), WallpaperType.IMAGE, source = "PowerBackdrop"))
         }
 
